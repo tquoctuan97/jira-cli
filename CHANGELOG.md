@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-10
+
+### Fixed
+
+- Fixed `issue unwatch` on Jira Data Center by sending the current user's username.
+
 ## [0.3.1] - 2026-09-11
 
 ### Fixed

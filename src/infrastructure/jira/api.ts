@@ -1,5 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
+import { asRecord } from "../../application/value.js";
+import { CliError } from "../../domain/errors.js";
 import { JiraClient } from "./client.js";
 
 export class JiraApi {
@@ -89,10 +91,16 @@ export class JiraApi {
   }
 
   async watch(key: string, watching: boolean): Promise<void> {
-    await this.client.request(
-      watching ? "POST" : "DELETE",
-      `/rest/api/2/issue/${segment(key)}/watchers`,
-    );
+    const path = `/rest/api/2/issue/${segment(key)}/watchers`;
+    if (watching) {
+      await this.client.request("POST", path);
+      return;
+    }
+
+    const { name } = asRecord(await this.myself());
+    if (typeof name !== "string" || !name.trim())
+      throw new CliError("INVALID_AUTH_RESPONSE", "Jira did not return the current username", 3);
+    await this.client.request("DELETE", `${path}${query({ username: name })}`);
   }
 
   watchers(key: string): Promise<unknown> {
