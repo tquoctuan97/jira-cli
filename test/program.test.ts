@@ -2,12 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 import { createProgram } from "../src/cli/program.js";
 import { commentLimit } from "../src/cli/options.js";
 import { Runtime } from "../src/cli/runtime.js";
+import { IssueService } from "../src/application/issue-service.js";
+import { JiraApi } from "../src/infrastructure/jira/api.js";
+import { JiraClient } from "../src/infrastructure/jira/client.js";
 
 describe("CLI command tree", () => {
   it("reports the package release version and excludes the removed installer", () => {
     const program = createProgram();
 
-    expect(program.version()).toBe("0.3.1");
+    expect(program.version()).toBe("0.3.2");
     expect(program.commands.map((command) => command.name())).not.toContain("install");
   });
 
@@ -93,6 +96,31 @@ describe("CLI command tree", () => {
 
     expect(download).toHaveBeenCalledWith("55342", "/tmp/video.mp4", false);
     expect(runtime.result).toMatchObject({ outputFileHandled: true });
+  });
+
+  it("sends the current Jira username when unwatching an issue", async () => {
+    const runtime = new Runtime();
+    const client = new JiraClient("https://jira.example.com", "test-token");
+    const request = vi
+      .spyOn(client, "request")
+      .mockResolvedValueOnce({ name: "an+team", key: "JIRAUSER10000" })
+      .mockResolvedValueOnce(undefined);
+    vi.spyOn(runtime, "jira").mockResolvedValue({
+      issues: new IssueService(new JiraApi(client)),
+      comments: {} as never,
+      attachments: {} as never,
+      discovery: {} as never,
+    });
+
+    await createProgram(runtime).parseAsync(["node", "jira-cli", "issue", "unwatch", "FE-1"]);
+
+    expect(request).toHaveBeenNthCalledWith(1, "GET", "/rest/api/2/myself");
+    expect(request).toHaveBeenNthCalledWith(
+      2,
+      "DELETE",
+      "/rest/api/2/issue/FE-1/watchers?username=an%2Bteam",
+    );
+    expect(runtime.result?.value).toEqual({ issue: "FE-1", watching: false });
   });
 });
 
